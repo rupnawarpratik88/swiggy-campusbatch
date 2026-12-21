@@ -1,3 +1,4 @@
+
 from fastapi import FastAPI, HTTPException, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
@@ -6,15 +7,18 @@ from backend.app.database import Base, engine, get_db
 from backend.app.models import Batch, CartItem
 from backend.app.api.cart import router as cart_router
 
-# Import all models before creating tables so SQLAlchemy registers them.
+
+# Register all models before creating database tables.
 Base.metadata.create_all(bind=engine)
+
 
 app = FastAPI(
     title="Swiggy CampusBatch API",
     description="Hostel group food-ordering and delivery batch platform",
-    version="1.1.0",
+    version="1.2.0",
 )
 
+# Register cart endpoints.
 app.include_router(cart_router)
 
 
@@ -29,7 +33,11 @@ def home():
     return {
         "message": "Swiggy CampusBatch API is running",
         "database": "MySQL connected",
-        "features": ["batch management", "individual cart items", "group cart consolidation"],
+        "features": [
+            "batch management",
+            "individual cart items",
+            "group cart consolidation",
+        ],
     }
 
 
@@ -42,22 +50,37 @@ def create_batch(data: BatchCreate, db: Session = Depends(get_db)):
         current_members=1,
         status="OPEN",
     )
+
     db.add(batch)
     db.commit()
     db.refresh(batch)
+
     return batch
 
 
 @app.get("/batches")
 def get_all_batches(db: Session = Depends(get_db)):
-    return db.query(Batch).order_by(Batch.created_at.desc()).all()
+    return (
+        db.query(Batch)
+        .order_by(Batch.created_at.desc())
+        .all()
+    )
 
 
 @app.get("/batches/{batch_id}")
 def get_batch(batch_id: str, db: Session = Depends(get_db)):
-    batch = db.query(Batch).filter(Batch.batch_id == batch_id).first()
+    batch = (
+        db.query(Batch)
+        .filter(Batch.batch_id == batch_id)
+        .first()
+    )
+
     if batch is None:
-        raise HTTPException(status_code=404, detail="Batch not found")
+        raise HTTPException(
+            status_code=404,
+            detail="Batch not found"
+        )
+
     return batch
 
 
@@ -69,15 +92,25 @@ def join_batch(batch_id: str, db: Session = Depends(get_db)):
         .with_for_update()
         .first()
     )
+
     if batch is None:
-        raise HTTPException(status_code=404, detail="Batch not found")
+        raise HTTPException(
+            status_code=404,
+            detail="Batch not found"
+        )
+
     if batch.status == "FULL" or batch.current_members >= batch.max_members:
-        raise HTTPException(status_code=409, detail="Batch is full")
+        raise HTTPException(
+            status_code=409,
+            detail="Batch is full"
+        )
 
     batch.current_members += 1
+
     if batch.current_members >= batch.max_members:
         batch.status = "FULL"
 
     db.commit()
     db.refresh(batch)
+
     return batch

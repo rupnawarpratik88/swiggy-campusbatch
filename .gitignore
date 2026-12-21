@@ -221,3 +221,10 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Swiggy MCP OAuth credentials and local token storage
+.swiggy-auth/
+.swiggy_tokens/
+backend/.swiggy-auth/
+backend/.swiggy_tokens/
+*.tokens.json
