@@ -1,3 +1,4 @@
+
 from collections import defaultdict
 from decimal import Decimal
 
@@ -15,38 +16,56 @@ def get_consolidated_cart(db: Session, batch: Batch) -> dict:
         .all()
     )
 
-    grouped = defaultdict(lambda: {"quantity": 0, "unit_price": None})
+    grouped = {}
     participants = set()
 
     for row in rows:
-        key = row.item_name.strip().casefold()
-        grouped[key]["name"] = row.item_name.strip()
-        grouped[key]["quantity"] += row.quantity
-        # The same named item can have different prices. Keep each price tier separate
-        # so the displayed subtotal remains mathematically accurate.
-        price_key = (key, Decimal(row.unit_price))
-        grouped.setdefault(price_key, {"name": row.item_name.strip(), "quantity": 0, "unit_price": Decimal(row.unit_price)})
-        grouped[price_key]["quantity"] += row.quantity
-        participants.add(row.student_name.strip().casefold())
+        item_name = (row.item_name or "").strip()
+        student_name = (row.student_name or "").strip()
+
+        if not item_name:
+            continue
+
+        quantity = int(row.quantity or 0)
+        if quantity <= 0:
+            continue
+
+        unit_price = Decimal(str(row.unit_price or 0))
+        key = (item_name.casefold(), unit_price)
+
+        if key not in grouped:
+            grouped[key] = {
+                "name": item_name,
+                "quantity": 0,
+                "unit_price": unit_price,
+            }
+
+        grouped[key]["quantity"] += quantity
+
+        if student_name:
+            participants.add(student_name.casefold())
 
     items = []
     subtotal = Decimal("0.00")
     total_quantity = 0
 
     for value in grouped.values():
-        if not isinstance(value, dict) or "unit_price" not in value:
-            continue
-        qty = value["quantity"]
+        quantity = value["quantity"]
         price = value["unit_price"]
-        line_total = (price * qty).quantize(Decimal("0.01"))
+
+        line_total = (price * quantity).quantize(
+            Decimal("0.01")
+        )
+
         items.append({
             "item_name": value["name"],
-            "total_quantity": qty,
+            "total_quantity": quantity,
             "unit_price": price,
             "line_total": line_total,
         })
+
         subtotal += line_total
-        total_quantity += qty
+        total_quantity += quantity
 
     items.sort(key=lambda item: item["item_name"].casefold())
 
