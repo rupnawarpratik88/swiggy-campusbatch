@@ -1,140 +1,130 @@
 # CampusBatch
+
 ### AI-Powered Hyperlocal Hostel Food Ordering and Group Cart Consolidation Platform
 
-CampusBatch is a campus-focused food-ordering prototype designed to help college students coordinate food orders through shared hostel batches and consolidated group carts.
-The platform enables students to create or join a hostel batch, contribute food items to a shared cart, and view consolidated quantities and order totals.
-The goal is to explore how coordinated hostel ordering can improve student affordability, increase order density, and create a more convenient food-ordering experience.
+**CampusBatch** is a campus-focused food-ordering prototype that helps college students coordinate food orders through shared hostel batches and consolidated group carts.
+
+## Live Prototype
+
+[**Open CampusBatch – Live Demo**](https://campusbatch.vercel.app)
+
+- **Frontend:** [https://campusbatch.vercel.app](https://campusbatch.vercel.app)
+- **Backend API:** [https://campusbatch-api.onrender.com](https://campusbatch-api.onrender.com)
+- **API Documentation:** [https://campusbatch-api.onrender.com/docs](https://campusbatch-api.onrender.com/docs)
+- **GitHub Repository:** [https://github.com/rupnawarpratik88/swiggy-campusbatch](https://github.com/rupnawarpratik88/swiggy-campusbatch)
 
 ## 1. Problem Statement
 
 College students frequently face challenges when ordering food individually:
 
 - Delivery fees make smaller orders expensive.
-- Students often order individually despite having similar food preferences.
+- Students order separately despite having similar food preferences.
 - Minimum order values discourage smaller purchases.
 - Coordinating group orders manually is inconvenient.
-- Students want affordable and convenient food delivery to their hostels.
+- Students want affordable and convenient hostel food delivery.
 
-CampusBatch addresses these challenges through a shared ordering and delivery-window coordination concept.
+CampusBatch explores a coordinated ordering solution for college campuses.
 
 ## 2. Proposed Solution
 
 CampusBatch introduces a hostel-based group ordering system.
-Students can create a batch for a particular hostel and delivery window. Other students can join the batch and add their selected food items.
-The platform consolidates matching items into a shared group cart, making it easier to coordinate multiple contributions.
+
+Students can:
+
+- Create a group order for their hostel.
+- Select a preferred delivery window.
+- Join an existing batch.
+- Add individual food items.
+- View consolidated quantities and group cart totals.
 
 ## 3. Key Features
-### Dashboard
-- View available hostel batches.
-- Explore active group-order opportunities.
-- Check batch details and delivery windows.
-### Create Batch
-- Create a new hostel batch.
-- Specify hostel information.
-- Set a preferred delivery window.
-### Join Batch
-- Browse available group orders.
-- Join an existing batch.
-### My Cart
-- Browse the prototype food menu.
-- Select food items and quantities.
-- Add selected items to a batch.
-### Group Cart
-- View contributions from different participants.
-- Consolidate matching food items.
-- Calculate combined quantities and totals.
-### Impact Dashboard
-- Display illustrative order-consolidation metrics.
-- Estimate potential student savings.
-- Explore the potential operational benefits of coordinated ordering.
+
+- **Dashboard:** View available hostel batches.
+- **Create Batch:** Create a batch with hostel and delivery-window details.
+- **Join Batch:** Join an existing group order.
+- **My Cart:** Select food items and quantities.
+- **Group Cart:** Consolidate matching food items and calculate totals.
+- **Restaurants:** Explore restaurant discovery through Swiggy MCP integration.
+- **Impact Dashboard:** View illustrative savings and order-consolidation metrics.
+
 *Impact metrics are illustrative estimates, not measured Swiggy operational results.*
 
 ## 4. Technology Stack
 
-| Layer | Technologies |
-|---|---|
-| Frontend | React, Vite, JavaScript, CSS |
-| Backend | Python, FastAPI |
-| Database | MySQL |
-| ORM | SQLAlchemy |
-| Database Driver | PyMySQL |
-| API Testing | FastAPI Swagger UI |
-| Version Control | Git, GitHub |
+| Layer               | Technologies                              |
+| ------------------- | ----------------------------------------- |
+| Frontend            | React, Vite, JavaScript, CSS              |
+| Backend             | Python, FastAPI                           |
+| Database            | MySQL locally; SQLite deployment fallback |
+| ORM                 | SQLAlchemy                                |
+| Database Driver     | PyMySQL                                   |
+| Integration         | Swiggy MCP                                |
+| API Testing         | FastAPI Swagger UI                        |
+| Frontend Deployment | Vercel                                    |
+| Backend Deployment  | Render                                    |
+| Version Control     | Git, GitHub                               |
 
 ## 5. System Architecture
 
 ```text
-                STUDENTS
-                    |
-                    v
-          REACT + VITE FRONTEND
-                    |
-                    v
-             FASTAPI BACKEND
-                    |
-          +---------+---------+
-          |                   |
-          v                   v
-      BATCH APIs           CART APIs
-          |                   |
-          +---------+---------+
-                    |
-                    v
-                MYSQL
-                    |
-                    v
-         PERSISTENT DATA STORAGE
+             STUDENTS
+                 |
+                 v
+        REACT + VITE FRONTEND
+                 |
+                 v
+          FASTAPI BACKEND
+                 |
+        +--------+--------+
+        |                 |
+        v                 v
+     BATCH APIs        CART APIs
+        |                 |
+        +--------+--------+
+                 |
+                 v
+          DATABASE LAYER
+                 |
+                 v
+        CONSOLIDATED GROUP CART
 ```
 
-The frontend communicates with the FastAPI backend, which handles batch operations and cart-related requests. MySQL stores the application data.
+The React frontend communicates with the FastAPI backend, which manages hostel batches and group cart operations.
 
 ## 6. Group Cart Consolidation
 
-One of the core capabilities of CampusBatch is consolidating matching food items contributed by multiple participants.
+Example of individual contributions:
 
-### Example
+| Participant | Food Item  | Quantity | Unit Price |
+| ----------- | ---------- | -------: | ---------: |
+| Pratik      | Veg Burger |        2 |        ₹80 |
+| Aarav       | Veg Burger |        1 |        ₹80 |
 
-**Individual contributions**
+Consolidated group cart:
 
-| Participant | Food Item | Quantity | Unit Price |
-|---|---|---:|---:|
-| Pratik | Veg Burger | 2 | ₹80 |
-| Aarav | Veg Burger | 1 | ₹80 |
+| Food Item  | Quantity | Unit Price | Total |
+| ---------- | -------: | ---------: | ----: |
+| Veg Burger |        3 |        ₹80 |  ₹240 |
 
-**Consolidated Group Cart**
+Combined quantity = 2 + 1 = 3.
 
-| Food Item | Combined Quantity | Unit Price | Total |
-|---|---:|---:|---:|
-| Veg Burger | 3 | ₹80 | ₹240 |
-
-The consolidation process groups items using their item names and unit prices.
-
-**Calculation:**
-
-- Combined quantity = 2 + 1 = 3
-- Group item total = 3 × ₹80 = ₹240
-
-This example illustrates the intended group-cart behaviour.
+Group item total = 3 × ₹80 = ₹240.
 
 ## 7. Backend API Endpoints
 
-The following endpoints are implemented in the current backend:
+| Method | Endpoint                    | Description                |
+| ------ | --------------------------- | -------------------------- |
+| GET    | `/`                         | Backend health response    |
+| POST   | `/batches`                  | Create batch               |
+| GET    | `/batches`                  | Retrieve batches           |
+| GET    | `/batches/{batch_id}`       | Retrieve batch details     |
+| POST   | `/batches/{batch_id}/join`  | Join a batch               |
+| POST   | `/batches/{batch_id}/items` | Add cart items             |
+| GET    | `/batches/{batch_id}/cart`  | Retrieve consolidated cart |
+| GET    | `/restaurants/search`       | Restaurant discovery       |
 
-| Method | Endpoint | Description |
-|---|---|---|
-| GET | `/` | Backend health/root response |
-| POST | `/batches` | Create a new batch |
-| GET | `/batches` | Retrieve available batches |
-| GET | `/batches/{batch_id}` | Retrieve batch details |
-| POST | `/batches/{batch_id}/join` | Join an existing batch |
-| POST | `/batches/{batch_id}/items` | Add items to a group cart |
-| GET | `/batches/{batch_id}/cart` | Retrieve consolidated cart |
-
-Interactive API documentation is available through FastAPI Swagger UI when the backend is running:
-
-```text
-http://localhost:8000/docs
-```
+Interactive API documentation:
+[https://campusbatch-api.onrender.com/docs](https://campusbatch-api.onrender.com/docs)
 
 ## 8. Project Structure
 
@@ -159,58 +149,34 @@ swiggy-campusbatch/
 └── .gitignore
 ```
 
-## 9. Installation and Setup
+## 9. Local Installation
 
 ### Prerequisites
 
-- Python 3.12 or compatible version
+- Python 3.12+
 - Node.js and npm
-- MySQL Server
+- MySQL Server for local MySQL configuration
 - Git
 
-### Step 1: Clone the Repository
+### Clone Repository
 
 ```bash
 git clone https://github.com/rupnawarpratik88/swiggy-campusbatch.git
 cd swiggy-campusbatch
 ```
 
-### Step 2: Backend Setup
-
-Create and activate a virtual environment:
-
-**Windows PowerShell**
+### Backend Setup
 
 ```powershell
 python -m venv .venv
 .venv\Scripts\Activate.ps1
-```
-
-Install backend dependencies:
-
-```powershell
 pip install -r backend/requirements.txt
-```
-
-Configure the database connection using a `.env` file inside the `backend/` directory.
-
-Do not commit database passwords or other credentials.
-
-Ensure that the MySQL database is created and the configured database service is running.
-
-Start the backend from the project root:
-
-```powershell
 uvicorn backend.app.main:app --reload
 ```
 
-Backend URL:
+Configure database credentials in `backend/.env` for local MySQL use.
 
-```text
-http://localhost:8000
-```
-
-### Step 3: Frontend Setup
+### Frontend Setup
 
 Open another terminal:
 
@@ -220,75 +186,61 @@ npm install
 npm run dev
 ```
 
-Frontend URL:
+Frontend: [http://localhost:5173](http://localhost:5173)
 
-```text
-http://localhost:5173
-```
-
-### Step 4: Production Build
-
-To create a frontend production build:
-
-```powershell
-cd frontend
-npm run build
-```
-
-The generated production files are available in the `dist/` directory.
+Backend: [http://localhost:8000](http://localhost:8000)
 
 ## 10. Prototype Scope and Limitations
 
-CampusBatch currently demonstrates the core experience of hostel-based group ordering.
+CampusBatch demonstrates the core experience of hostel-based group ordering.
 
-The current prototype uses a predefined food menu and configured application services.
+Current limitations include:
 
-The following capabilities are not yet part of the implemented prototype:
+- Actual Swiggy checkout and payment processing are not implemented.
+- Production delivery-partner allocation is not implemented.
+- Production-grade authentication and user management are not implemented.
+- Impact metrics are illustrative estimates.
+- Render's current free deployment uses temporary SQLite storage; data persistence across restarts is not guaranteed.
 
-- Live Swiggy restaurant and menu integration.
-- Actual food checkout and payment processing.
-- Production delivery-partner allocation.
-- Production-grade authentication and user management.
-- Live Swiggy operational analytics.
-
-The impact dashboard contains illustrative estimates rather than actual measured business outcomes.
+Restaurant discovery is integrated through Swiggy MCP capabilities, but this does not mean live ordering or checkout is available.
 
 ## 11. Future Scope
 
-- Integrate relevant Swiggy MCP capabilities.
-- Enable restaurant and menu discovery through supported integrations.
-- Introduce authenticated student accounts.
-- Add real-time group-cart updates.
-- Improve participant and batch management.
-- Evaluate scheduled hostel delivery windows through a campus pilot.
-- Measure actual student savings, order density and delivery efficiency.
+- Deeper Swiggy MCP integration.
+- Authenticated student accounts.
+- Real-time group-cart updates.
+- Improved batch and participant management.
+- Scheduled hostel delivery-window coordination.
+- Campus pilot to measure actual savings, order density and delivery efficiency.
 
 ## 12. Business Impact Opportunity
 
-CampusBatch explores how coordinated hostel ordering could create value across the food-delivery ecosystem.
-
 **For students**
+
 - Potentially lower per-person delivery costs.
-- Easier coordination of shared orders.
-- A more convenient hostel ordering experience.
+- Easier group-order coordination.
+- More convenient hostel food ordering.
 
 **For restaurants**
+
 - Potentially higher combined order values.
 - Better visibility into campus-level demand.
 
 **For Swiggy**
-- Opportunity to increase order density.
-- Potential to improve ordering frequency and student engagement.
-- An opportunity to explore more efficient campus-level fulfilment.
 
-These benefits are hypotheses to be evaluated through a controlled pilot, not claims of already achieved results.
+- Opportunity to increase campus-level order density.
+- Potential to improve student engagement.
+- Opportunity to explore more efficient campus fulfilment.
+
+These benefits are hypotheses to be evaluated through a controlled pilot.
 
 ---
 
 ## Project Information
 
-**Project:** CampusBatch  
-**Category:** Food Technology / Hyperlocal Delivery / Group Ordering  
+**Project:** CampusBatch
+**Category:** Food Technology / Hyperlocal Delivery / Group Ordering
 **Repository:** [GitHub – CampusBatch](https://github.com/rupnawarpratik88/swiggy-campusbatch)
+**Live Prototype:** [https://campusbatch.vercel.app](https://campusbatch.vercel.app)
 
 *Built as a prototype exploring new possibilities for affordable, coordinated food ordering on college campuses.*
