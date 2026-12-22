@@ -6,31 +6,34 @@ from dotenv import load_dotenv
 from sqlalchemy import create_engine, URL
 from sqlalchemy.orm import declarative_base, sessionmaker
 
-# .env is located inside the backend folder
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 ENV_FILE = BACKEND_DIR / ".env"
 
 load_dotenv(dotenv_path=ENV_FILE, override=True)
 
-DB_HOST = os.getenv("DB_HOST", "127.0.0.1")
-DB_PORT = os.getenv("DB_PORT", "3306")
-DB_NAME = os.getenv("DB_NAME", "campusbatch")
 DB_USER = os.getenv("DB_USER")
 DB_PASSWORD = os.getenv("DB_PASSWORD")
 
-if not DB_USER or not DB_PASSWORD:
-    raise ValueError(f"Database credentials missing. Check: {ENV_FILE}")
+if DB_USER and DB_PASSWORD:
+    DATABASE_URL = URL.create(
+        drivername="mysql+pymysql",
+        username=DB_USER,
+        password=DB_PASSWORD,
+        host=os.getenv("DB_HOST", "127.0.0.1"),
+        port=int(os.getenv("DB_PORT", "3306")),
+        database=os.getenv("DB_NAME", "campusbatch"),
+    )
+    engine = create_engine(DATABASE_URL, pool_pre_ping=True)
 
-DATABASE_URL = URL.create(
-    drivername="mysql+pymysql",
-    username=DB_USER,
-    password=DB_PASSWORD,
-    host=DB_HOST,
-    port=int(DB_PORT),
-    database=DB_NAME,
-)
+else:
+    # Deployment fallback: SQLite, no external database required.
+    SQLITE_FILE = BACKEND_DIR / "campusbatch.db"
+    DATABASE_URL = f"sqlite:///{SQLITE_FILE.as_posix()}"
 
-engine = create_engine(DATABASE_URL, pool_pre_ping=True)
+    engine = create_engine(
+        DATABASE_URL,
+        connect_args={"check_same_thread": False},
+    )
 
 SessionLocal = sessionmaker(
     autocommit=False,
