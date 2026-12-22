@@ -1,11 +1,13 @@
 
 from fastapi import FastAPI, HTTPException, Depends
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from backend.app.database import Base, engine, get_db
 from backend.app.models import Batch, CartItem
 from backend.app.api.cart import router as cart_router
+from backend.app.api.restaurants import router as restaurants_router
 
 
 # Register all models before creating database tables.
@@ -15,11 +17,24 @@ Base.metadata.create_all(bind=engine)
 app = FastAPI(
     title="Swiggy CampusBatch API",
     description="Hostel group food-ordering and delivery batch platform",
-    version="1.2.0",
+    version="1.3.0",
 )
 
-# Register cart endpoints.
+# Allow the React frontend to access the API.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Register API routers.
 app.include_router(cart_router)
+app.include_router(restaurants_router)
 
 
 class BatchCreate(BaseModel):
@@ -37,6 +52,7 @@ def home():
             "batch management",
             "individual cart items",
             "group cart consolidation",
+            "Swiggy restaurant discovery",
         ],
     }
 
@@ -78,7 +94,7 @@ def get_batch(batch_id: str, db: Session = Depends(get_db)):
     if batch is None:
         raise HTTPException(
             status_code=404,
-            detail="Batch not found"
+            detail="Batch not found",
         )
 
     return batch
@@ -96,13 +112,13 @@ def join_batch(batch_id: str, db: Session = Depends(get_db)):
     if batch is None:
         raise HTTPException(
             status_code=404,
-            detail="Batch not found"
+            detail="Batch not found",
         )
 
     if batch.status == "FULL" or batch.current_members >= batch.max_members:
         raise HTTPException(
             status_code=409,
-            detail="Batch is full"
+            detail="Batch is full",
         )
 
     batch.current_members += 1

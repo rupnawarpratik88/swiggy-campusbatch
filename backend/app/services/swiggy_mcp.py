@@ -33,19 +33,32 @@ class FileTokenStorage(TokenStorage):
 
         if TOKEN_FILE.exists():
             data = json.loads(TOKEN_FILE.read_text(encoding="utf-8"))
+
             if data.get("tokens"):
                 self.tokens = OAuthToken.model_validate(data["tokens"])
+
             if data.get("client_info"):
                 self.client_info = OAuthClientInformationFull.model_validate(
                     data["client_info"]
                 )
 
     def save(self):
-        TOKEN_FILE.write_text(json.dumps({
-            "tokens": self.tokens.model_dump(mode="json") if self.tokens else None,
-            "client_info": self.client_info.model_dump(mode="json")
-            if self.client_info else None,
-        }, indent=2), encoding="utf-8")
+        TOKEN_FILE.write_text(
+            json.dumps(
+                {
+                    "tokens": (
+                        self.tokens.model_dump(mode="json")
+                        if self.tokens else None
+                    ),
+                    "client_info": (
+                        self.client_info.model_dump(mode="json")
+                        if self.client_info else None
+                    ),
+                },
+                indent=2,
+            ),
+            encoding="utf-8",
+        )
 
     async def get_tokens(self):
         return self.tokens
@@ -70,10 +83,13 @@ class OAuthCallbackServer:
 
         class Handler(BaseHTTPRequestHandler):
             def do_GET(self):
-                params = parse_qs(urlparse(self.path).query)
-                if urlparse(self.path).path != "/callback":
+                parsed = urlparse(self.path)
+
+                if parsed.path != "/callback":
                     self.send_error(404)
                     return
+
+                params = parse_qs(parsed.query)
 
                 callback.data = {
                     "code": params.get("code", [None])[0],
@@ -85,7 +101,7 @@ class OAuthCallbackServer:
                 self.send_header("Content-Type", "text/html")
                 self.end_headers()
                 self.wfile.write(
-                    b"<h2>Swiggy authorization received. Close this tab.</h2>"
+                    b"<h2>Swiggy authorization received. You can close this tab.</h2>"
                 )
                 callback.event.set()
 
@@ -94,7 +110,8 @@ class OAuthCallbackServer:
 
         self.server = HTTPServer(("localhost", 3030), Handler)
         self.thread = threading.Thread(
-            target=self.server.serve_forever, daemon=True
+            target=self.server.serve_forever,
+            daemon=True,
         )
 
     def start(self):
@@ -106,48 +123,90 @@ class OAuthCallbackServer:
 
     async def wait_for_callback(self):
         received = await asyncio.to_thread(self.event.wait, 300)
+
         if not received:
-            raise TimeoutError("OAuth authorization timed out.")
+            raise TimeoutError("Swiggy authorization timed out.")
+
         if self.data.get("error") or not self.data.get("code"):
             raise RuntimeError("Swiggy authorization failed.")
+
         return self.data["code"], self.data["state"]
 
 
-def build_search_arguments(schema):
+def build_search_arguments(schema, query):
     properties = schema.get("properties", {})
     required = schema.get("required", [])
-    args = {}
+    arguments = {}
 
-    # Only supply common, unambiguous search inputs.
-    for name, definition in properties.items():
+    for name in properties:
         key = name.lower()
-        if key in ("query", "search_query", "searchterm", "search_term"):
-            args[name] = "restaurants"
-        elif key in ("latitude", "lat"):
-            args[name] = 21.1458
-        elif key in ("longitude", "lng", "lon"):
-            args[name] = 79.0882
-        elif key in ("page", "page_number"):
-            args[name] = 1
-        elif key in ("limit", "page_size"):
-            args[name] = 10
 
-    missing = [name for name in required if name not in args]
+        if key in (
+            "query",
+            "search_query",
+            "searchterm",
+            "search_term",
+        ):
+            arguments[name] = query
+
+        elif key in ("latitude", "lat"):
+            arguments[name] = 21.1458
+
+        elif key in ("longitude", "lng", "lon"):
+            arguments[name] = 79.0882
+
+        elif key in ("page", "page_number"):
+            arguments[name] = 1
+
+        elif key in ("limit", "page_size"):
+            arguments[name] = 10
+
+    missing = [name for name in required if name not in arguments]
+
     if missing:
         raise RuntimeError(
-            "Search needs additional required parameters: "
+            "Restaurant search requires unsupported parameters: "
             + ", ".join(missing)
         )
 
-    return args
+    return arguments
 
 
-async def connect_swiggy():
+def serialize_result(result):
+    structured = getattr(result, "structuredContent", None)
+
+    if structured is None:
+        structured = getattr(result, "structured_content", None)
+
+    if structured is not None:
+        return structured
+
+    output = []
+
+    for item in result.content or []:
+        if hasattr(item, "text"):
+            raw_text = item.text
+
+            try:
+                output.append(json.loads(raw_text))
+            except (TypeError, ValueError):
+                output.append(raw_text)
+
+        elif hasattr(item, "model_dump"):
+            output.append(item.model_dump(mode="json"))
+
+        else:
+            output.append(str(item))
+
+    return output
+
+
+async def search_restaurants(query: str):
     callback = OAuthCallbackServer()
     callback.start()
 
     async def open_browser(url):
-        print("Opening Swiggy authorization...")
+        print("Opening Swiggy authorization in your browser...")
         webbrowser.open(url)
 
     oauth = OAuthClientProvider(
@@ -168,29 +227,38 @@ async def connect_swiggy():
             auth=oauth,
             timeout=httpx.Timeout(30, read=300),
         ) as http_client:
+
             async with streamable_http_client(
-                SERVER_URL, http_client=http_client
+                SERVER_URL,
+                http_client=http_client,
             ) as (read_stream, write_stream, _):
-                async with ClientSession(read_stream, write_stream) as session:
+
+                async with ClientSession(
+                    read_stream,
+                    write_stream,
+                ) as session:
+
                     await session.initialize()
-                    print("Connected to Swiggy MCP.")
 
                     tools = await session.list_tools()
+
                     search_tool = next(
-                        (t for t in tools.tools
-                         if t.name == "search_restaurants"),
+                        (
+                            tool for tool in tools.tools
+                            if tool.name == "search_restaurants"
+                        ),
                         None,
                     )
 
                     if search_tool is None:
-                        raise RuntimeError("search_restaurants not available.")
+                        raise RuntimeError(
+                            "Swiggy restaurant search tool is unavailable."
+                        )
 
-                    schema = search_tool.inputSchema
-                    print("\nRestaurant search schema:")
-                    print(json.dumps(schema, indent=2))
-
-                    arguments = build_search_arguments(schema)
-                    print("\nSearch arguments:", arguments)
+                    arguments = build_search_arguments(
+                        search_tool.inputSchema,
+                        query,
+                    )
 
                     result = await session.call_tool(
                         "search_restaurants",
@@ -199,13 +267,10 @@ async def connect_swiggy():
 
                     if result.isError:
                         raise RuntimeError(
-                            "Swiggy restaurant search returned an error."
+                            "Swiggy restaurant search failed."
                         )
 
-                    print("\nRestaurant search succeeded.")
-                    for item in result.content:
-                        if hasattr(item, "text"):
-                            print(item.text[:5000])
+                    return serialize_result(result)
 
     finally:
         if callback.thread.is_alive():
@@ -213,4 +278,5 @@ async def connect_swiggy():
 
 
 if __name__ == "__main__":
-    asyncio.run(connect_swiggy())
+    results = asyncio.run(search_restaurants("pizza"))
+    print(json.dumps(results, indent=2, ensure_ascii=False, default=str))
